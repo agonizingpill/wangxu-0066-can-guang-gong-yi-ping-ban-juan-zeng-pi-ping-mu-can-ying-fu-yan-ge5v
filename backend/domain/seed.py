@@ -1,4 +1,15 @@
 """Synthetic low-range ratios and donated tablet lots."""
+from random import Random
+
+
+def _pairs(prefix, probe, slope, intercept, seed):
+    """Thirty paired readings from one meter, comparable to a real bench curve."""
+    noise = Random(seed)
+    return [
+        (f"{prefix}{i:02}", probe, .012 + i * .008,
+         round(intercept + slope * (.012 + i * .008) + noise.gauss(0, .0025), 6))
+        for i in range(30)
+    ]
 
 
 def seed(conn):
@@ -12,6 +23,10 @@ def seed(conn):
             ("TAB-B01", "LOT-READING", "SN-XB01", "small"),
         ])
         cursor.execute("INSERT INTO probes VALUES('METER-04','Reflectance desk 4',1.2) ON CONFLICT DO NOTHING")
-        pairs = [(f"PAIR-{i:02}", "METER-04", .015 + i * .008, .008 + .93 * (.015 + i * .008) + ((i%5)-2)*.0004)
-                 for i in range(30)]
-        cursor.executemany("INSERT INTO calibration_pairs VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING", pairs)
+        cursor.execute("INSERT INTO probes VALUES('METER-07','Reflectance desk 7',1.15) ON CONFLICT DO NOTHING")
+        cursor.executemany(
+            "INSERT INTO calibration_pairs VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+            _pairs("PAIR-", "METER-04", .93, .008, 4401)
+            + _pairs("PAIR-R", "METER-07", .935, .009, 4407),
+        )
+

@@ -17,11 +17,24 @@ class Pair(BaseModel):
 
 
 def register(conn, entry):
-    probe(conn, entry.probe, lock=True)
-    return conn.execute(
+    """Append one reference pair and advance the probe calibration epoch.
+
+    Any estimate calibrated before this pair arrived is now out of date, so the
+    epoch bump is what later makes an older prediction unusable.
+    """
+    instrument = probe(conn, entry.probe, lock=True)
+    pair = conn.execute(
         "INSERT INTO calibration_pairs VALUES(%s,%s,%s,%s) RETURNING *",
         (entry.code, entry.probe, entry.test_ratio, entry.standard_ratio),
     ).fetchone()
+    epoch = instrument["calibration_epoch"] + 1
+    conn.execute("UPDATE probes SET calibration_epoch=%s WHERE code=%s", (epoch, entry.probe))
+    conn.execute(
+        "UPDATE calibration_estimates SET status='stale' "
+        "WHERE probe=%s AND calibration_epoch<>%s AND status='valid'",
+        (entry.probe, epoch),
+    )
+    return dict(pair, calibration_epoch=epoch)
 
 
 def probe(conn, code, *, lock=False):

@@ -23,8 +23,11 @@ def add(conn, body, actor):
     tablet = donation.inspect(conn, body.tablet, lock=True)
     if tablet["state"] == "routed":
         raise DomainError(409, "Transferred tablet no longer accepts bench tests")
-    return conn.execute("INSERT INTO persistence_tests VALUES(%s,%s,%s,%s,%s) RETURNING *",
-                        (body.code, body.tablet, body.probe, body.panel_sheet, actor)).fetchone()
+    return conn.execute(
+        "INSERT INTO persistence_tests(code,tablet,probe,panel_sheet,created_by) "
+        "VALUES(%s,%s,%s,%s,%s) RETURNING *",
+        (body.code, body.tablet, body.probe, body.panel_sheet, actor),
+    ).fetchone()
 
 
 def get(conn, code, *, lock=False):
